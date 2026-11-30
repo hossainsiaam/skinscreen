@@ -1,0 +1,11 @@
+rules_version = '2';
+
+// Only needed if you enable Cloud Storage (Blaze plan). Same idea as
+// firestore.rules: the backend uses the Admin SDK, clients get no access.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

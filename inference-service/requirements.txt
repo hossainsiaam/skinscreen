@@ -1,0 +1,25 @@
+# ---------------------------------------------------------------------------
+# IMPORTANT: the four ML lines below MUST match the versions in Colab where
+# you trained the model. Pickled scikit-learn models and Keras files can fail
+# to load (or silently change) under other versions.
+# The Colab export cell (colab/export_for_app.py) prints the exact lines to
+# paste here, and also saves them in models/versions.json.
+# Tested in this repo with: tensorflow-cpu 2.21.0, scikit-learn 1.9.1, numpy 2.5.3
+# ---------------------------------------------------------------------------
+tensorflow-cpu==2.21.0
+keras==3.13.2
+scikit-learn==1.6.1
+numpy==2.1.3
+joblib==1.6.0
+
+# Server and image libraries (versions here are not critical)
+fastapi==0.142.2
+uvicorn[standard]==0.54.0
+python-multipart==0.0.32
+opencv-python-headless==5.0.0.93
+pillow==12.3.0
+
+# Only for tools/evaluate.py and tests
+httpx==0.28.1
+matplotlib
+pytest

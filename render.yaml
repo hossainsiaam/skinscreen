@@ -1,0 +1,28 @@
+# Render Blueprint for the Backend API (free web service).
+# Render dashboard > New > Blueprint > pick your GitHub repo.
+# Secret values (sync: false) are typed in the dashboard, never committed.
+services:
+  - type: web
+    name: skinscreen-backend
+    runtime: docker
+    dockerfilePath: ./backend-api/Dockerfile
+    dockerContext: ./backend-api
+    plan: free          # 0.1 CPU, 512 MB RAM, sleeps after 15 min idle
+    healthCheckPath: /health
+    envVars:
+      - key: AUTH_MODE
+        value: firebase
+      - key: STORAGE_MODE
+        value: firebase
+      - key: INFERENCE_URL
+        sync: false      # e.g. https://your-hf-username-skin-inference.hf.space
+      - key: INFERENCE_API_KEY
+        sync: false      # same value as the secret in your Hugging Face Space
+      - key: INFERENCE_HF_TOKEN
+        sync: false      # only for a PRIVATE Space: a Hugging Face read token (hf_...)
+      - key: FIREBASE_CREDENTIALS_JSON
+        sync: false      # paste the whole service account JSON
+      - key: FIREBASE_STORAGE_BUCKET
+        sync: false      # leave empty on the free Spark plan
+      - key: CORS_ORIGINS
+        value: "*"

@@ -1,0 +1,203 @@
+{
+  "images": 235,
+  "exif_rotation_applied": false,
+  "images_with_exif_rotation": 0,
+  "wrong_predictions": [
+    {
+      "file": "00010.jpg",
+      "true": "dermatitis",
+      "pred": "psoriasis",
+      "confidence": 0.9525,
+      "exif_rotation": 1
+    },
+    {
+      "file": "00018.jpg",
+      "true": "dermatitis",
+      "pred": "psoriasis",
+      "confidence": 0.9965,
+      "exif_rotation": 1
+    },
+    {
+      "file": "00019.jpg",
+      "true": "dermatitis",
+      "pred": "psoriasis",
+      "confidence": 0.994,
+      "exif_rotation": 1
+    },
+    {
+      "file": "00020.jpg",
+      "true": "dermatitis",
+      "pred": "psoriasis",
+      "confidence": 1.0,
+      "exif_rotation": 1
+    },
+    {
+      "file": "00033.jpg",
+      "true": "dermatitis",
+      "pred": "psoriasis",
+      "confidence": 0.7066,
+      "exif_rotation": 1
+    },
+    {
+      "file": "00046.jpg",
+      "true": "dermatitis",
+      "pred": "psoriasis",
+      "confidence": 0.6297,
+      "exif_rotation": 1
+    },
+    {
+      "file": "00047.jpg",
+      "true": "dermatitis",
+      "pred": "psoriasis",
+      "confidence": 1.0,
+      "exif_rotation": 1
+    },
+    {
+      "file": "AD_62_01.jpg",
+      "true": "dermatitis",
+      "pred": "psoriasis",
+      "confidence": 0.6127,
+      "exif_rotation": 1
+    },
+    {
+      "file": "00003.jpg",
+      "true": "psoriasis",
+      "pred": "dermatitis",
+      "confidence": 0.6901,
+      "exif_rotation": 1
+    },
+    {
+      "file": "00005.jpg",
+      "true": "psoriasis",
+      "pred": "dermatitis",
+      "confidence": 0.9884,
+      "exif_rotation": 1
+    },
+    {
+      "file": "00010.jpg",
+      "true": "psoriasis",
+      "pred": "dermatitis",
+      "confidence": 0.9989,
+      "exif_rotation": 1
+    },
+    {
+      "file": "00014.jpg",
+      "true": "psoriasis",
+      "pred": "dermatitis",
+      "confidence": 0.8594,
+      "exif_rotation": 1
+    },
+    {
+      "file": "00015.jpg",
+      "true": "psoriasis",
+      "pred": "dermatitis",
+      "confidence": 0.9959,
+      "exif_rotation": 1
+    },
+    {
+      "file": "00022.jpg",
+      "true": "psoriasis",
+      "pred": "dermatitis",
+      "confidence": 0.576,
+      "exif_rotation": 1
+    },
+    {
+      "file": "00023.jpg",
+      "true": "psoriasis",
+      "pred": "dermatitis",
+      "confidence": 0.9103,
+      "exif_rotation": 1
+    },
+    {
+      "file": "00024.jpg",
+      "true": "psoriasis",
+      "pred": "dermatitis",
+      "confidence": 0.9812,
+      "exif_rotation": 1
+    },
+    {
+      "file": "00025.jpg",
+      "true": "psoriasis",
+      "pred": "dermatitis",
+      "confidence": 0.5298,
+      "exif_rotation": 1
+    },
+    {
+      "file": "00031.jpg",
+      "true": "psoriasis",
+      "pred": "dermatitis",
+      "confidence": 0.9619,
+      "exif_rotation": 1
+    },
+    {
+      "file": "00033.jpg",
+      "true": "psoriasis",
+      "pred": "dermatitis",
+      "confidence": 0.999,
+      "exif_rotation": 1
+    },
+    {
+      "file": "00034.jpg",
+      "true": "psoriasis",
+      "pred": "dermatitis",
+      "confidence": 0.9985,
+      "exif_rotation": 1
+    },
+    {
+      "file": "20230829_113738_frame_1.jpg",
+      "true": "psoriasis",
+      "pred": "dermatitis",
+      "confidence": 0.5,
+      "exif_rotation": 1
+    }
+  ],
+  "classes": [
+    "dermatitis",
+    "psoriasis"
+  ],
+  "accuracy": 0.9106,
+  "per_class": [
+    {
+      "class": "dermatitis",
+      "TP": 187,
+      "TN": 27,
+      "FP": 13,
+      "FN": 8,
+      "sensitivity": 0.959,
+      "specificity": 0.675,
+      "precision": 0.935,
+      "f1": 0.9468,
+      "meets_requirement": true
+    },
+    {
+      "class": "psoriasis",
+      "TP": 27,
+      "TN": 187,
+      "FP": 8,
+      "FN": 13,
+      "sensitivity": 0.675,
+      "specificity": 0.959,
+      "precision": 0.7714,
+      "f1": 0.72,
+      "meets_requirement": false
+    }
+  ],
+  "confusion_matrix": [
+    [
+      187,
+      8
+    ],
+    [
+      13,
+      27
+    ]
+  ],
+  "latency_ms": {
+    "mean": 23.3,
+    "median": 23.0,
+    "p95": 24.4,
+    "max": 123.6,
+    "mode": "local",
+    "gradcam_included": false
+  }
+}

@@ -1,0 +1,66 @@
+# Production setup for a VPS (Ubuntu + Docker). See DEPLOY.md.
+#
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Three containers:
+#   caddy      the only one open to the internet (ports 80 and 443). Gets a free
+#              HTTPS certificate for DOMAIN automatically and forwards to the backend.
+#   backend    FastAPI backend (accounts, consent, history, email codes).
+#   inference  the AI model. Not reachable from the internet, only from the backend.
+#
+# Values come from the file ".env" next to this file (DOMAIN, INFERENCE_API_KEY)
+# and from backend-api/.env (Firebase, email, settings).
+
+services:
+  inference:
+    build: ./inference-service
+    restart: unless-stopped
+    environment:
+      INFERENCE_API_KEY: ${INFERENCE_API_KEY:?Set INFERENCE_API_KEY in .env}
+      MODEL_DIR: /home/appuser/app/models
+    volumes:
+      # model files stay on the server, so a new model only needs a restart
+      - ./inference-service/models:/home/appuser/app/models:ro
+    expose:
+      - "7860"
+
+  backend:
+    build: ./backend-api
+    restart: unless-stopped
+    env_file: ./backend-api/.env
+    environment:
+      # these override backend-api/.env so the laptop values do not leak in
+      AUTH_MODE: firebase
+      STORAGE_MODE: firebase
+      INFERENCE_URL: http://inference:7860
+      INFERENCE_API_KEY: ${INFERENCE_API_KEY}
+      FIREBASE_CREDENTIALS_FILE: /home/appuser/app/serviceAccountKey.json
+    volumes:
+      - ./backend-api/serviceAccountKey.json:/home/appuser/app/serviceAccountKey.json:ro
+    # trust Caddy's X-Forwarded-For so rate limits see the real user address
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1",
+              "--proxy-headers", "--forwarded-allow-ips", "*"]
+    expose:
+      - "8000"
+    depends_on:
+      - inference
+
+  caddy:
+    image: caddy:2.10
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+
+volumes:
+  caddy_data:
+  caddy_config:

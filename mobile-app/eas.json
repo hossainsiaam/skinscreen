@@ -1,0 +1,29 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://YOUR-BACKEND.onrender.com",
+        "EXPO_PUBLIC_AUTH_MODE": "firebase",
+        "EXPO_PUBLIC_FIREBASE_API_KEY": "PASTE_FROM_FIREBASE",
+        "EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN": "your-project-id.firebaseapp.com",
+        "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "your-project-id",
+        "EXPO_PUBLIC_FIREBASE_APP_ID": "PASTE_FROM_FIREBASE"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "extends": "preview",
+      "android": {
+        "buildType": "app-bundle"
+      }
+    }
+  }
+}

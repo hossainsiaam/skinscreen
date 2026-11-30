@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Secrets: never commit these
+.env
+serviceAccountKey.json
+*-firebase-adminsdk-*.json
+
+# Local data and outputs
+backend-api/data/
+inference-service/eval_results/
+quality_metrics.csv
+
+# Model files are large. They go to the Hugging Face Space, not GitHub.
+inference-service/models/*
+!inference-service/models/README.md

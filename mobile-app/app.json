@@ -1,0 +1,53 @@
+{
+  "expo": {
+    "name": "SkinScreen",
+    "slug": "skinscreen",
+    "scheme": "skinscreen",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "bd.edu.ewu.skinscreen"
+    },
+    "android": {
+      "package": "bd.edu.ewu.skinscreen",
+      "adaptiveIcon": {
+        "backgroundColor": "#E3F2EE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "backgroundColor": "#E3F2EE"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "SkinScreen uses the camera to take a photo of the affected skin for AI screening.",
+          "photosPermission": "SkinScreen lets you choose a skin photo from your gallery for AI screening.",
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

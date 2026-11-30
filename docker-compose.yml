@@ -1,0 +1,31 @@
+# Runs the Backend API and the AI Inference Service together on your laptop.
+#   docker compose up --build
+# Backend:   http://localhost:8000/docs
+# Inference: http://localhost:7860/docs
+# (The mobile app runs separately with "npx expo start" in mobile-app/.)
+
+services:
+  inference:
+    build: ./inference-service
+    ports:
+      - "7860:7860"
+    environment:
+      INFERENCE_API_KEY: local-dev-key
+
+  backend:
+    build: ./backend-api
+    ports:
+      - "8000:8000"
+    environment:
+      AUTH_MODE: dev
+      STORAGE_MODE: local
+      LOCAL_DATA_DIR: /home/appuser/app/data
+      INFERENCE_URL: http://inference:7860
+      INFERENCE_API_KEY: local-dev-key
+    volumes:
+      - backend-data:/home/appuser/app/data
+    depends_on:
+      - inference
+
+volumes:
+  backend-data:
