@@ -1,0 +1,9 @@
+# Use this ONLY when the server already runs Nginx (or another web server) on ports 80/443.
+# Then Caddy is not started, and the backend listens on the server itself at 127.0.0.1:8000
+# for Nginx to forward to (see deploy/nginx-skinscreen.conf).
+#
+#   docker compose -f docker-compose.prod.yml -f deploy/backend-port.yml up -d --build backend inference
+services:
+  backend:
+    ports:
+      - "127.0.0.1:8000:8000"
