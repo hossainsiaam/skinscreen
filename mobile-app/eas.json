@@ -10,12 +10,12 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://YOUR-BACKEND.onrender.com",
+        "EXPO_PUBLIC_API_URL": "https://skinscreen-api.aytamzid.com",
         "EXPO_PUBLIC_AUTH_MODE": "firebase",
-        "EXPO_PUBLIC_FIREBASE_API_KEY": "PASTE_FROM_FIREBASE",
-        "EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN": "your-project-id.firebaseapp.com",
-        "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "your-project-id",
-        "EXPO_PUBLIC_FIREBASE_APP_ID": "PASTE_FROM_FIREBASE"
+        "EXPO_PUBLIC_FIREBASE_API_KEY": "AIzaSyANvdFAmjgSBLMu2ay61_dvc81tKeev-mA",
+        "EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN": "skinscreen-ceee2.firebaseapp.com",
+        "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "skinscreen-ceee2",
+        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:443326815249:web:555ee27e793e4823ea25b0"
       }
     },
     "production": {
