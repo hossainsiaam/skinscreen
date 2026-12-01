@@ -25,7 +25,7 @@ a four layer client and server system.
 | `firebase/` | Security rules that block direct client access to the database. |
 | `docker-compose.yml` | Runs backend and inference together locally. |
 | `render.yaml` | One click deploy of the backend on Render. |
-| `docker-compose.prod.yml`, `deploy/Caddyfile`, `.env.example` | Production on a VPS: Caddy (HTTPS) + backend + AI service. Steps: "Phase 4C" in the 400C guide. |
+| `docker-compose.prod.yml`, `deploy/`, `.env.example` | Production on a VPS: Caddy (HTTPS) or your existing Nginx + backend + AI service. Full steps in [DEPLOY.md](DEPLOY.md). |
 
 ## Quick start on your laptop (no Firebase needed)
 
@@ -64,7 +64,7 @@ Scan the QR code with Expo Go. On Windows, find your laptop IP with `ipconfig` (
 If the phone cannot connect, allow Python through Windows Firewall for private networks.
 
 The full step by step guide for 400C (real model, Firebase, deployment, APK, testing and the report)
-is in the "SkinScreen 400C App Guide" doc.
+is in the "SkinScreen 400C App Guide" doc. Server deployment is documented in [DEPLOY.md](DEPLOY.md).
 
 ## Tests
 
