@@ -16,6 +16,51 @@ import { colors, font, fonts, radius, space } from '../../theme';
 
 const bdt = (n: number) => `${n.toLocaleString('en-US')} BDT`;
 
+/**
+ * Plans for doctors and hospitals (Table 5.4 of the report). Shown with their prices,
+ * but not on sale yet: their features (patient case log, doctor accounts, dashboard)
+ * are planned work.
+ */
+const UPCOMING = [
+  {
+    id: 'pro_plus',
+    name: 'Pro Plus',
+    who: 'For individual doctors',
+    features: [
+      'Unlimited screenings (fair use)',
+      'Verified doctor account',
+      'Case log for each patient, with earlier images for follow up',
+      'Report with heat map and confidence for the prescription file',
+      'Priority processing',
+      'No ads',
+    ],
+    options: [
+      { label: '1 month', price: 500, perMonth: 500 },
+      { label: '3 months', price: 1400, perMonth: 467 },
+      { label: '6 months', price: 2500, perMonth: 417 },
+      { label: '12 months', price: 4500, perMonth: 375 },
+    ],
+  },
+  {
+    id: 'business_plus',
+    name: 'Business Plus',
+    who: 'For hospitals, clinics and diagnostic centres',
+    features: [
+      'Up to 5 doctor accounts under one institution',
+      'Unlimited screenings',
+      'Administrator dashboard and usage reports',
+      'Shared case records for the department',
+      'Billing by invoice',
+      'Priority support',
+      'No ads',
+    ],
+    options: [
+      { label: '6 months', price: 5600, perMonth: 933 },
+      { label: '12 months', price: 10600, perMonth: 883 },
+    ],
+  },
+];
+
 function Feature({ children, off }: { children: string; off?: boolean }) {
   return (
     <View style={styles.feature}>
@@ -204,9 +249,32 @@ export default function Plans() {
         />
       </Card>
 
-      <P muted style={{ textAlign: 'center', marginBottom: space.lg }}>
-        Plans for doctors and hospitals are coming soon.
-      </P>
+      {UPCOMING.map((u) => (
+        <Card key={u.id}>
+          <View style={styles.head}>
+            <Text style={[font.h2, { flex: 1 }]}>{u.name}</Text>
+            <Text style={styles.soon}>Coming soon</Text>
+          </View>
+          <Text style={[font.small, { marginBottom: 2 }]}>{u.who}</Text>
+          <Text style={styles.price}>
+            from {bdt(Math.min(...u.options.map((o) => o.perMonth)))}
+            <Text style={font.small}> per month</Text>
+          </Text>
+          {u.features.map((f) => (
+            <Feature key={f}>{f}</Feature>
+          ))}
+          <View style={{ marginTop: space.sm }}>
+            {u.options.map((o) => (
+              <View key={o.label} style={styles.priceRow}>
+                <Text style={[font.body, { flex: 1 }]}>{o.label}</Text>
+                <Text style={[font.small, { marginRight: space.md }]}>{bdt(o.perMonth)} per month</Text>
+                <Text style={[font.body, { fontFamily: fonts.bodySemi }]}>{bdt(o.price)}</Text>
+              </View>
+            ))}
+          </View>
+          <Button title="Coming soon" variant="secondary" disabled style={{ marginTop: space.md }} />
+        </Card>
+      ))}
 
       {isPro && demo ? (
         <ConfirmButton
@@ -249,6 +317,23 @@ const styles = StyleSheet.create({
   },
   price: { fontFamily: fonts.display, fontSize: 22, color: colors.primary, marginTop: 2, marginBottom: space.md },
   proCard: { borderWidth: 2, borderColor: colors.primary },
+  soon: {
+    fontFamily: fonts.bodySemi,
+    fontSize: 12,
+    color: colors.warning,
+    backgroundColor: colors.warningSoft,
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    overflow: 'hidden',
+  },
+  priceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
   feature: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, marginBottom: space.sm },
   option: {
     flexDirection: 'row',
