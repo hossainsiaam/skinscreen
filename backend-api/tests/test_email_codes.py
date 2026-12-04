@@ -97,6 +97,24 @@ def test_weak_password(env):
     c.post("/v1/auth/code", json={"email": "w@x.com", "purpose": "signup"})
     r = c.post("/v1/auth/signup", json={"email": "w@x.com", "code": last_code(mailer), "password": "short"})
     assert r.status_code == 400 and r.json()["detail"]["code"] == "weak_password"
+    # easy passwords are refused before the code is used up
+    for pw in ["12345678", "00000000", "password", "password1", "abcdefg1", "a1234567", "aaaa1111",
+               "qwerty123", "1111aaaa"]:
+        r = c.post("/v1/auth/signup", json={"email": "w@x.com", "code": last_code(mailer), "password": pw})
+        assert r.status_code == 400 and r.json()["detail"]["code"] == "weak_password", pw
+    r = c.post("/v1/auth/signup", json={"email": "w@x.com", "code": last_code(mailer), "password": "Rain7forest"})
+    assert r.status_code == 201, r.text
+
+
+def test_password_rules():
+    from app.passwords import problem
+
+    weak = ["12345678", "00000000", "1111111a", "abcdefgh", "abcdefg1", "87654321z", "password1",
+            "Passw0rd", "aaaa1111", "tamzid123", "short1"]
+    for pw in weak:
+        assert problem(pw, "tamzid@ewubd.edu"), pw
+    for pw in ["Rain7forest", "secret123", "blue-Lamp42", "Dhaka2026river", "k9x2m7q4"]:
+        assert problem(pw, "tamzid@ewubd.edu") is None, pw
 
 
 def test_password_reset_with_code(env):
@@ -106,8 +124,8 @@ def test_password_reset_with_code(env):
     assert c.post("/v1/auth/code", json={"email": "nobody@x.com", "purpose": "reset"}).status_code == 200
     assert mailer.sent == []
     c.post("/v1/auth/code", json={"email": "me@x.com", "purpose": "reset"})
-    r = c.post("/v1/auth/reset", json={"email": "me@x.com", "code": last_code(mailer), "password": "newpassword"})
-    assert r.status_code == 200 and accounts.users["me@x.com"]["password"] == "newpassword"
+    r = c.post("/v1/auth/reset", json={"email": "me@x.com", "code": last_code(mailer), "password": "newpass2024"})
+    assert r.status_code == 200 and accounts.users["me@x.com"]["password"] == "newpass2024"
 
 
 def test_verify_older_account(env):

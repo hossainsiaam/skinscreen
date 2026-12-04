@@ -26,7 +26,7 @@ export const FALLBACK_INFO: AppInfo = {
   body_sites: ['Scalp', 'Face', 'Neck', 'Chest', 'Back', 'Abdomen', 'Arm', 'Elbow', 'Hand', 'Leg', 'Knee', 'Foot', 'Other'],
   consent_version: '1.0',
   disclaimer:
-    'This is an AI screening result, not a medical diagnosis. It can be wrong. Please consult a qualified doctor or dermatologist before starting any treatment.',
+    'This is a screening result from the app, not a medical diagnosis. It can be wrong. Please consult a qualified doctor or dermatologist before starting any treatment.',
   uncertain_threshold: 0.5,
 };
 

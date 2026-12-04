@@ -13,7 +13,7 @@ export default function Terms() {
       {consent?.updated_at ? (
         <P muted>
           You agreed to version {consent.version} on {formatDate(consent.updated_at)}. Photo saving:{' '}
-          {consent.allow_image_storage ? 'on' : 'off'}. Use for model improvement: {consent.allow_research_use ? 'on' : 'off'}.
+          {consent.allow_image_storage ? 'on' : 'off'}. Use to improve the app: {consent.allow_research_use ? 'on' : 'off'}.
         </P>
       ) : null}
     </Screen>

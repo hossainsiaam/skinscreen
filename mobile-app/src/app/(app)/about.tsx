@@ -16,7 +16,7 @@ export default function About() {
     <Screen>
       <ModelBanner />
       <Card>
-        <H3>How the AI works</H3>
+        <H3>How the app works</H3>
         <Bullet icon="checkmark-done-outline">
           First the photo is checked: it must be sharp, well lit, big enough and show skin. Otherwise you are asked for a
           new photo.
@@ -33,10 +33,10 @@ export default function About() {
           The final decision comes from {m?.final_model ?? 'the model chosen on the validation set'}.
         </Bullet>
         <Bullet icon="help-circle-outline">
-          If the photo shows skin but is unlike every class the model learned, the app says {'"Other Disease"'} and asks
+          If the photo shows skin but is unlike every class the app learned, it says {'"Other Disease"'} and asks
           you to see a doctor.
         </Bullet>
-        <Bullet icon="color-palette-outline">Grad-CAM shows which part of the photo the CNN focused on.</Bullet>
+        <Bullet icon="color-palette-outline">The heat map (Grad-CAM) shows which part of the photo the app focused on. It is a rough guide.</Bullet>
       </Card>
 
       <Card>
@@ -68,10 +68,10 @@ export default function About() {
       <Card>
         <H3>Limits</H3>
         <Bullet>
-          The model was trained on dermatitis, psoriasis and normal skin. It tries to flag other conditions as {'"Other Disease"'}
+          The app was trained on dermatitis, psoriasis and normal skin. It tries to flag other conditions as {'"Other Disease"'}
           , but it can still misread them as one of the known classes.
         </Bullet>
-        <Bullet>It was trained on a limited dataset. Results can be less reliable for some skin tones, body areas or lighting.</Bullet>
+        <Bullet>It learned from a limited set of photos. Results can be less reliable for some skin tones, body areas or lighting.</Bullet>
         <Bullet>It does not judge how severe a condition is. Severe symptoms always need a doctor.</Bullet>
       </Card>
 

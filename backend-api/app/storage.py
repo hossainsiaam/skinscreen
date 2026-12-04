@@ -54,6 +54,10 @@ class Store(ABC):
     @abstractmethod
     def delete_user(self, uid: str) -> int: ...
 
+    @abstractmethod
+    def delete_scans_before(self, uid: str, cutoff_iso: str) -> int:
+        """Deletes scans created before cutoff_iso (free plan history limit)."""
+
     # async helpers so FastAPI routes never block the event loop
     async def a(self, fn_name: str, *args):
         return await run_in_threadpool(getattr(self, fn_name), *args)
@@ -137,6 +141,13 @@ class LocalStore(Store):
             if os.path.exists(p):
                 os.remove(p)
         return n > 0
+
+    def delete_scans_before(self, uid, cutoff_iso):
+        with self._conn() as c:
+            ids = [r[0] for r in c.execute("SELECT id FROM scans WHERE uid=? AND created_at < ?", (uid, cutoff_iso))]
+        for scan_id in ids:
+            self.delete_scan(uid, scan_id)
+        return len(ids)
 
     def delete_user(self, uid):
         with self._lock, self._conn() as c:
@@ -227,6 +238,15 @@ class FirebaseStore(Store):
             ref.collection("files").document(name).delete()
         ref.delete()
         return True
+
+    def delete_scans_before(self, uid, cutoff_iso):
+        from google.cloud.firestore_v1.base_query import FieldFilter
+
+        q = self._user(uid).collection("scans").where(filter=FieldFilter("created_at", "<", cutoff_iso))
+        ids = [snap.id for snap in q.stream()]
+        for scan_id in ids:
+            self.delete_scan(uid, scan_id)
+        return len(ids)
 
     def delete_user(self, uid):
         n = 0

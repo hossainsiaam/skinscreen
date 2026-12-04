@@ -73,6 +73,19 @@ class Settings(BaseSettings):
     rate_scans_per_day: int = 100
     rate_quality_per_minute: int = 30
 
+    # Plans (see plans.py). PLANS_ENFORCED=false lets everyone scan freely (handy for a live demo).
+    plans_enforced: bool = True
+    # "demo" = the Buy button switches the plan without real payment (prototype)
+    # "off"  = buying is refused until a real payment gateway is added
+    payments_mode: str = "demo"
+    free_history_days: int = 30     # free plan: scans older than this are deleted
+    ads_per_scan: int = 2           # free plan: rewarded ads needed for one screening
+    ad_seconds: int = 15            # length of one rewarded ad
+    max_ad_credits: int = 2         # unlocked screenings a user can keep unused
+    rate_ads_per_day: int = 60
+    pro_tokens_per_period: int = 30
+    pro_period_days: int = 30
+
     consent_version: str = "1.0"
 
     # Comma separated list; "*" allows all (fine for a mobile app + local web testing)

@@ -6,7 +6,9 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform } from 'react-native';
 
+import { PasswordHint } from '../components/PasswordHint';
 import { Banner, Button, Field, P, Screen, Spacer } from '../components/ui';
+import { passwordProblem } from '../lib/password';
 import { retryIn, useCountdown } from '../lib/useCountdown';
 import { useSession } from '../lib/session';
 
@@ -92,14 +94,20 @@ export default function ForgotPassword() {
               placeholder="123456"
             />
             <Field
-              label="New password (at least 8 characters)"
+              label="New password"
               value={password}
               onChangeText={setPassword}
               secureTextEntry
               autoComplete="new-password"
             />
+            <PasswordHint password={password} email={email} />
             <Field label="Confirm new password" value={confirm} onChangeText={setConfirm} secureTextEntry />
-            <Button title="Save new password" onPress={save} loading={busy} disabled={code.length !== 6 || !password} />
+            <Button
+              title="Save new password"
+              onPress={save}
+              loading={busy}
+              disabled={code.length !== 6 || !!passwordProblem(password, email)}
+            />
             <Spacer h={10} />
             <Button
               title={timer.left > 0 ? `Send the code again (${timer.left}s)` : 'Send the code again'}

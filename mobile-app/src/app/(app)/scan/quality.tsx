@@ -20,10 +20,10 @@ export default function Quality() {
       <H2>{notSkin ? 'This does not look like skin' : can_continue ? 'The photo could be better' : 'Please take a new photo'}</H2>
       <P muted>
         {notSkin
-          ? 'The AI only works on close-up photos of skin. Nothing was saved.'
+          ? 'The app only works on close-up photos of skin. Nothing was saved.'
           : can_continue
             ? 'You can still continue, but a better photo gives a more reliable result.'
-            : 'The AI cannot give a reliable result from this photo.'}
+            : 'The app cannot give a reliable result from this photo.'}
       </P>
 
       <Card style={{ marginTop: space.md }}>

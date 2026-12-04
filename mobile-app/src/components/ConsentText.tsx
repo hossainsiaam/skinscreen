@@ -6,14 +6,14 @@ export function ConsentText() {
     <>
       <H3>What this app does</H3>
       <P>
-        You take a photo of your skin. An AI model checks it and gives a screening result with a confidence score. The
-        result is not a medical diagnosis and can be wrong.
+        You take a photo of your skin. The app analyses it automatically and gives a screening result with a
+        confidence score. The result is not a medical diagnosis and can be wrong.
       </P>
       <Spacer h={12} />
       <H3>What we collect</H3>
       <Bullet>Your email address, to create your account.</Bullet>
       <Bullet>The skin photo you send, and your answers about symptoms and body area.</Bullet>
-      <Bullet>The AI result for each scan, so you can see your history.</Bullet>
+      <Bullet>The result of each scan, so you can see your history.</Bullet>
       <Spacer h={4} />
       <H3>How we protect it</H3>
       <Bullet>Photos travel over an encrypted connection (HTTPS).</Bullet>

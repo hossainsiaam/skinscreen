@@ -14,7 +14,10 @@ import { Banner, Bullet, Button, Card, ErrorView, H3, Loading, P, ProgressBar, S
 import { api } from '../../../lib/api';
 import { useAppInfo } from '../../../lib/appInfo';
 import { formatDate, jpegUri, pct } from '../../../lib/format';
+import { usePlan } from '../../../lib/plan';
+import { shareReport } from '../../../lib/report';
 import { scanDraft } from '../../../lib/scanDraft';
+import { useSession } from '../../../lib/session';
 import type { Scan } from '../../../lib/types';
 import { colors, font, fonts, radius, space } from '../../../theme';
 
@@ -22,6 +25,10 @@ export default function Result() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const navigation = useNavigation();
   const { info } = useAppInfo();
+  const { plan } = usePlan();
+  const { user } = useSession();
+  const [reportBusy, setReportBusy] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
   const fresh = scanDraft.get().result;
   const [scan, setScan] = useState<Scan | null>(fresh?.id === id ? fresh : null);
   const [error, setError] = useState<string | null>(null);
@@ -106,7 +113,7 @@ export default function Result() {
         ) : null}
         {isOther ? (
           <P style={{ marginTop: space.sm, color: tone.sub }}>
-            The photo is unlike every condition the model knows. The closest known class was {closest}, but that is not
+            The photo is unlike every condition the app knows. The closest known class was {closest}, but that is not
             a diagnosis.
           </P>
         ) : (
@@ -114,7 +121,7 @@ export default function Result() {
             <View style={styles.bigRow}>
               <Text style={[styles.bigNum, { color: tone.fg }]}>{pct(scan.confidence)}</Text>
               <Text style={[font.body, { color: tone.sub, flex: 1, marginLeft: space.md }]}>
-                AI confidence for {scan.predicted_class.toLowerCase()}
+                Confidence for {scan.predicted_class.toLowerCase()}
               </Text>
             </View>
             <ProgressBar value={scan.confidence} color={tone.fg} />
@@ -135,7 +142,7 @@ export default function Result() {
                 accessibilityState={{ selected: view === v }}
               >
                 <Text style={[font.small, { fontFamily: fonts.bodySemi, color: view === v ? '#fff' : colors.text }]}>
-                  {v === 'gradcam' ? 'AI focus (Grad-CAM)' : 'Your photo'}
+                  {v === 'gradcam' ? 'Heat map' : 'Your photo'}
                 </Text>
               </Pressable>
             ))}
@@ -147,7 +154,8 @@ export default function Result() {
           )}
           {view === 'gradcam' ? (
             <P muted style={{ marginTop: space.sm }}>
-              Red and yellow areas pushed the model towards {closest}. Blue areas mattered less.
+              Red and yellow areas show where the app looked most when it decided on {closest.toLowerCase()}. Blue
+              areas mattered less. The heat map is a rough guide, not an exact outline of the problem.
             </P>
           ) : null}
         </Card>
@@ -195,6 +203,37 @@ export default function Result() {
         <Ionicons name="shield-checkmark-outline" size={20} color={colors.muted} />
         <Text style={[font.small, { flex: 1 }]}>{scan.disclaimer}</Text>
       </View>
+
+      {/* ---------- report (Pro) ---------- */}
+      {reportError ? <Banner tone="danger">{reportError}</Banner> : null}
+      {plan?.features.report_download ? (
+        <Button
+          testID="download-report"
+          title="Download report (PDF)"
+          icon="document-text-outline"
+          variant="secondary"
+          loading={reportBusy}
+          onPress={async () => {
+            setReportBusy(true);
+            setReportError(null);
+            try {
+              await shareReport(scan, { localPhotoUri: localPhoto, email: user?.email ?? null });
+            } catch (e) {
+              setReportError((e as Error).message || 'The report could not be made.');
+            } finally {
+              setReportBusy(false);
+            }
+          }}
+        />
+      ) : plan ? (
+        <Button
+          testID="report-locked"
+          title="Download report (Pro)"
+          icon="lock-closed-outline"
+          variant="ghost"
+          onPress={() => router.push('/plans')}
+        />
+      ) : null}
 
       {/* ---------- technical details (useful for the demo and viva) ---------- */}
       <Pressable onPress={() => setShowTech((s) => !s)} style={styles.techToggle}>

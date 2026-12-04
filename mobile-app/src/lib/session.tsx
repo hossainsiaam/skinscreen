@@ -22,6 +22,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import { api, setTokenGetter } from './api';
 import { config } from './config';
 import { getFirebaseAuth } from './firebaseAuth';
+import { passwordProblem } from './password';
 import type { Consent } from './types';
 
 const CONSENT_KEY = 'skinscreen.consent.v1';
@@ -105,7 +106,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // ---- token for the API client ------------------------------------------
-  useEffect(() => {
+  // Set while rendering, not in an effect: child screens run their effects first and
+  // would otherwise call the API before the token getter exists (after a page reload).
+  useMemo(() => {
     setTokenGetter(async () => {
       if (config.authMode === 'dev') return user?.email ? `dev:${user.email}` : null;
       const current = getFirebaseAuth().currentUser;
@@ -204,13 +207,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
       signUp: async (email, code, password) => {
         const cleanEmail = email.trim().toLowerCase();
-        if (password.length < 8) throw new Error('Use a password with at least 8 characters.');
+        const weak = passwordProblem(password, cleanEmail);
+        if (weak) throw new Error(weak);
         await api.signupWithCode(cleanEmail, code, password); // account exists only after this
         await signInAfterCode(cleanEmail, password);
       },
       resetPassword: async (email, code, password) => {
         const cleanEmail = email.trim().toLowerCase();
-        if (password.length < 8) throw new Error('Use a password with at least 8 characters.');
+        const weak = passwordProblem(password, cleanEmail);
+        if (weak) throw new Error(weak);
         await api.resetWithCode(cleanEmail, code, password);
         await signInAfterCode(cleanEmail, password);
       },

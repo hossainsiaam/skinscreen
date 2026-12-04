@@ -19,6 +19,7 @@ os.environ["AUTH_MODE"] = "dev"
 os.environ["STORAGE_MODE"] = "local"
 os.environ["LOCAL_DATA_DIR"] = tempfile.mkdtemp()
 os.environ["RATE_SCANS_PER_MINUTE"] = "50"
+os.environ["PLANS_ENFORCED"] = "false"  # plan rules are tested in test_plans.py
 
 from app.main import app  # noqa: E402
 

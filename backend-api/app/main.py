@@ -18,6 +18,7 @@ Signed in (Authorization: Bearer <Firebase ID token>)
     GET    /v1/scans                 history (newest first)
     GET    /v1/scans/{id}            one scan (+ images if they were saved)
     DELETE /v1/scans/{id}
+    GET    /v1/plans, POST /v1/plans/purchase | cancel, POST /v1/ads/start | reward   (see plans.py)
 """
 
 from __future__ import annotations
@@ -26,13 +27,13 @@ import logging
 import time
 import uuid
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from . import email_codes, guidance, images, quality
+from . import email_codes, guidance, images, plans, quality
 from .auth import User, current_user
 from .config import Settings, get_settings
 from .inference_client import InferenceClient
@@ -59,6 +60,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Skin Disease Detection Backend API", version="1.0.0", lifespan=lifespan)
 app.include_router(email_codes.router)
+app.include_router(plans.router)
 _settings = get_settings()
 app.add_middleware(
     CORSMiddleware,
@@ -137,9 +139,11 @@ class ConsentIn(BaseModel):
 
 
 @app.get("/v1/me")
-async def me(user: User = Depends(current_user), st: Store = Depends(store)):
+async def me(request: Request, user: User = Depends(current_user), st: Store = Depends(store),
+             s: Settings = Depends(get_settings)):
     profile = await st.a("get_profile", user.uid) or {}
-    return {"uid": user.uid, "email": user.email, "consent": profile.get("consent")}
+    plan = await plans.current_state(request, user.uid, s)
+    return {"uid": user.uid, "email": user.email, "consent": profile.get("consent"), "plan": plan}
 
 
 @app.put("/v1/me/consent")
@@ -158,8 +162,21 @@ async def set_consent(body: ConsentIn, user: User = Depends(current_user), st: S
 
 @app.delete("/v1/me/data", status_code=200)
 async def delete_my_data(user: User = Depends(current_user), st: Store = Depends(store)):
+    profile = await st.a("get_profile", user.uid) or {}
     n = await st.a("delete_user", user.uid)
+    # The user's scans and consent are gone, but a plan they paid for stays
+    keep = {k: profile[k] for k in ("subscription", "ads", "purchases") if profile.get(k)}
+    if keep:
+        await st.a("upsert_profile", user.uid, keep)
     return {"deleted_scans": n}
+
+
+async def prune_free_history(uid: str, st: Store, s: Settings, plan: dict) -> None:
+    """Free plan: scans older than FREE_HISTORY_DAYS are deleted."""
+    days = plan["features"]["history_days"]
+    if days:
+        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+        await st.a("delete_scans_before", uid, cutoff.isoformat(timespec="seconds"))
 
 
 # ---------------------------------------------------------------------------
@@ -202,6 +219,12 @@ async def create_scan(
     consent = profile.get("consent") or {}
     if not consent.get("accepted"):
         raise HTTPException(status_code=403, detail="Please accept the consent terms before scanning.")
+
+    # Plan check BEFORE the model runs: a Pro token or an ad credit is needed.
+    # It is only used up after a successful result (a rejected photo costs nothing).
+    plan_view, _ = plans.state(profile, s)
+    if not plan_view["can_scan"]:
+        raise plans.locked(plan_view)
 
     data = await read_upload(image, s)
     img, clean_jpeg = images.read_and_sanitize(data, s.max_image_side_px)
@@ -266,13 +289,25 @@ async def create_scan(
     }
     await st.a("save_scan", user.uid, scan, stored_image, stored_gradcam)
 
+    paid_with = "free"
+    fresh = await st.a("get_profile", user.uid) or {}
+    try:
+        changes, paid_with = plans.consume(fresh, s)
+        if changes:
+            fresh = await st.a("upsert_profile", user.uid, changes)
+    except HTTPException:
+        # two scans at the same moment used the last credit; keep this result anyway
+        log.warning("Scan %s finished without a credit left", scan["id"])
+
     scan["timing"]["backend_total_ms"] = round((time.perf_counter() - t0) * 1000, 1)
-    return {**scan, "gradcam_base64": gradcam_b64}
+    return {**scan, "gradcam_base64": gradcam_b64, "paid_with": paid_with, "plan": plans.state(fresh, s)[0]}
 
 
 @app.get("/v1/scans")
-async def list_scans(limit: int = 30, user: User = Depends(current_user), st: Store = Depends(store)):
+async def list_scans(request: Request, limit: int = 30, user: User = Depends(current_user),
+                     st: Store = Depends(store), s: Settings = Depends(get_settings)):
     limit = max(1, min(limit, 100))
+    await prune_free_history(user.uid, st, s, await plans.current_state(request, user.uid, s))
     items = await st.a("list_scans", user.uid, limit)
     keys = ("id", "created_at", "status", "predicted_class", "confidence", "body_site",
             "image_saved", "thumbnail_base64")
@@ -281,7 +316,9 @@ async def list_scans(limit: int = 30, user: User = Depends(current_user), st: St
 
 
 @app.get("/v1/scans/{scan_id}")
-async def get_scan(scan_id: str, user: User = Depends(current_user), st: Store = Depends(store)):
+async def get_scan(request: Request, scan_id: str, user: User = Depends(current_user),
+                   st: Store = Depends(store), s: Settings = Depends(get_settings)):
+    await prune_free_history(user.uid, st, s, await plans.current_state(request, user.uid, s))
     scan = await st.a("get_scan", user.uid, scan_id)
     if not scan:
         raise HTTPException(status_code=404, detail="Scan not found")

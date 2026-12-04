@@ -17,7 +17,7 @@ without releasing a new app version.
 from __future__ import annotations
 
 DISCLAIMER = (
-    "This is an AI screening result, not a medical diagnosis. It can be wrong. "
+    "This is a screening result from the app, not a medical diagnosis. It can be wrong. "
     "Please consult a qualified doctor or dermatologist before starting any treatment."
 )
 
@@ -75,8 +75,8 @@ CONDITIONS = {
     "normal": {
         "title": "Looks like normal skin",
         "what_it_is": (
-            "The model did not find the patterns it has learned for dermatitis or psoriasis. "
-            "The photo looks most like the normal skin photos it was trained on."
+            "The app did not find signs of dermatitis or psoriasis. "
+            "The photo looks most like the normal skin photos it learned from."
         ),
         "next_steps": [
             "If you still have itching, pain or a rash, consult a doctor. The app can miss conditions.",
@@ -88,7 +88,7 @@ CONDITIONS = {
         "title": "Possibly a different skin condition",
         "what_it_is": (
             "This photo shows skin, but it looks different from all the dermatitis, psoriasis and "
-            "normal skin photos the model learned from. It may be another skin condition that this "
+            "normal skin photos the app learned from. It may be another skin condition that this "
             "app cannot identify."
         ),
         "next_steps": ["Please consult a doctor or dermatologist for a proper check."],
@@ -99,7 +99,7 @@ CONDITIONS = {
 INCONCLUSIVE = {
     "title": "Result not clear",
     "what_it_is": (
-        "The model is not confident about this photo. It may show a different skin condition, "
+        "The app is not confident about this photo. It may show a different skin condition, "
         "or the photo may not show the area clearly."
     ),
     "next_steps": [
@@ -135,7 +135,7 @@ def build_result_text(predicted_class: str, confidence: float, red_flags: list[s
             "red_flags": red_flags,
             "message": (
                 "You reported symptoms that need a doctor's attention. "
-                "Please see a doctor or visit a hospital as soon as possible, whatever the AI result says."
+                "Please see a doctor or visit a hospital as soon as possible, whatever the app's result says."
             ),
         }
     elif inconclusive or key == "other":

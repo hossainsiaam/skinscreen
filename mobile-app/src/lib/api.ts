@@ -6,7 +6,7 @@ import { File } from 'expo-file-system';
 import { Platform } from 'react-native';
 
 import { config } from './config';
-import type { AppInfo, Consent, Me, QualityReport, Scan, ScanSummary } from './types';
+import type { AppInfo, Consent, Me, PlanCatalog, PlanState, QualityReport, Scan, ScanSummary } from './types';
 
 export class ApiError extends Error {
   status: number;
@@ -152,4 +152,11 @@ export const api = {
   listScans: (limit = 30) => request<{ items: ScanSummary[] }>(`/v1/scans?limit=${limit}`),
   getScan: (id: string) => request<Scan>(`/v1/scans/${encodeURIComponent(id)}`),
   deleteScan: (id: string) => request<{ deleted: string }>(`/v1/scans/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  // Plans (backend plans.py)
+  plans: () => request<PlanCatalog>('/v1/plans', { auth: false }),
+  purchase: (option: string) => request<PlanState>('/v1/plans/purchase', { method: 'POST', json: { option } }),
+  cancelPlan: () => request<PlanState>('/v1/plans/cancel', { method: 'POST' }),
+  adStart: () => request<{ ad_id: string; seconds: number }>('/v1/ads/start', { method: 'POST' }),
+  adReward: (adId: string) => request<PlanState>('/v1/ads/reward', { method: 'POST', json: { ad_id: adId } }),
 };

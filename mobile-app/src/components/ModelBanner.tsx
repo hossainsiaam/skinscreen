@@ -9,7 +9,7 @@ export function ModelBanner({ model }: { model?: ModelCard | null }) {
   if (online === false && !model) {
     return (
       <Banner tone="warning" title="Server not reachable">
-        Check your internet connection. Scanning needs a connection to the AI server.
+        Check your internet connection. Scanning needs a connection to the server.
       </Banner>
     );
   }

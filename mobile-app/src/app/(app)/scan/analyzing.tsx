@@ -4,22 +4,23 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { Banner, Button, Card, Screen } from '../../../components/ui';
 import { api, ApiError } from '../../../lib/api';
+import { usePlan } from '../../../lib/plan';
 import { scanDraft, useScanDraft } from '../../../lib/scanDraft';
 import type { QualityReport } from '../../../lib/types';
 import { colors, font, fonts, space } from '../../../theme';
 
 const STAGES = [
-  'Uploading the photo securely',
-  'Checking photo quality and that it shows skin',
-  'Preprocessing (resize, JPEG and CLAHE contrast)',
-  'Extracting features with EfficientNetB0 (photo and its mirror image)',
-  'Neutrosophic transformation and classification',
-  'Building the Grad-CAM attention map',
+  'Uploading your photo securely',
+  'Checking that the photo is clear and shows skin',
+  'Preparing the photo',
+  'Looking for signs of each skin condition',
+  'Making the heat map of where the app looked',
 ];
 
-/** "AI Analysis" step of Figure 2.3.2. */
+/** "AI Analysis" step of Figure 2.3.2. The technical steps are listed on the result screen. */
 export default function Analyzing() {
   const draft = useScanDraft();
+  const { setPlan } = usePlan();
   const [error, setError] = useState<ApiError | null>(null);
   const [slow, setSlow] = useState(false);
   const started = useRef(false);
@@ -36,10 +37,16 @@ export default function Analyzing() {
         redFlags: d.redFlags,
         acceptWarnings: d.acceptWarnings,
       });
+      if (scan.plan) setPlan(scan.plan);
       scanDraft.set({ result: scan });
       router.replace(`/result/${scan.id}`);
     } catch (e) {
       const err = e instanceof ApiError ? e : new ApiError((e as Error).message, 0);
+      if (err.code === 'scan_locked') {
+        // nothing unlocked: watch the ads (or upgrade), then come straight back here
+        router.replace('/unlock?next=analyzing');
+        return;
+      }
       if ((err.code === 'poor_quality' || err.code === 'not_skin') && err.data) {
         scanDraft.set({ quality: { ...(err.data as QualityReport), code: err.code } });
         router.replace('/scan/quality');
@@ -91,8 +98,8 @@ export default function Analyzing() {
         ))}
       </Card>
       {slow ? (
-        <Banner tone="info" title="Waking up the server">
-          The free AI server goes to sleep when nobody uses it. The first scan can take up to a minute. Please wait.
+        <Banner tone="info" title="This is taking longer than usual">
+          The server is busy or your connection is slow. Please wait, this can take up to a minute.
         </Banner>
       ) : null}
     </Screen>

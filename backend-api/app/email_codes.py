@@ -40,6 +40,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
+from . import passwords
 from .config import Settings, get_settings
 from .ratelimit import limiter
 
@@ -241,10 +242,8 @@ def _clean_email(email: str) -> str:
     return e
 
 
-def _check_password(pw: str) -> None:
-    if len(pw) < 8 or len(pw) > 128:
-        raise HTTPException(status_code=400, detail={"code": "weak_password",
-                                                     "message": "Use a password with at least 8 characters."})
+def _check_password(pw: str, email: str) -> None:
+    passwords.check(pw, email)  # rules in passwords.py
 
 
 def _email_text(code: str, purpose: str, minutes: int) -> tuple[str, str, str]:
@@ -333,7 +332,7 @@ async def _use_code(codes: EmailCodes, email: str, purpose: str, code: str) -> N
 async def signup(body: SignupRequest, request: Request):
     codes = get_codes(request)
     email = _clean_email(body.email)
-    _check_password(body.password)
+    _check_password(body.password, email)
     limiter.check(f"try:{email}", 20, 3600)
     acct = await run_in_threadpool(codes.accounts.get, email)
     if acct and acct["email_verified"]:
@@ -351,7 +350,7 @@ async def signup(body: SignupRequest, request: Request):
 async def reset(body: SignupRequest, request: Request):
     codes = get_codes(request)
     email = _clean_email(body.email)
-    _check_password(body.password)
+    _check_password(body.password, email)
     limiter.check(f"try:{email}", 20, 3600)
     await _use_code(codes, email, "reset", body.code)
     acct = await run_in_threadpool(codes.accounts.get, email)

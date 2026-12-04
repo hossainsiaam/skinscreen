@@ -3,11 +3,13 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { AdBanner } from '../../../components/AdBanner';
 import { ModelBanner } from '../../../components/ModelBanner';
 import { ScanRow } from '../../../components/ScanRow';
 import { Frame, Mark, P, Screen } from '../../../components/ui';
 import { api } from '../../../lib/api';
 import { useAppInfo } from '../../../lib/appInfo';
+import { planSummary, usePlan } from '../../../lib/plan';
 import { scanDraft } from '../../../lib/scanDraft';
 import { useSession } from '../../../lib/session';
 import type { ScanSummary } from '../../../lib/types';
@@ -16,13 +18,14 @@ import { colors, font, fonts, radius, space } from '../../../theme';
 const STEPS = [
   'Take a clear, close photo in good light.',
   'The app checks that the photo is sharp and shows skin.',
-  'The AI analyses it and shows where it looked.',
+  'The app analyses the photo and shows where it looked.',
   'You get simple advice on when to see a doctor.',
 ];
 
 export default function Home() {
   const { user, consent } = useSession();
   const { refresh } = useAppInfo();
+  const { plan, refresh: refreshPlan } = usePlan();
   const [recent, setRecent] = useState<ScanSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,6 +33,7 @@ export default function Home() {
     useCallback(() => {
       let active = true;
       void refresh();
+      void refreshPlan();
       api
         .listScans(3)
         .then((r) => active && (setRecent(r.items), setError(null)))
@@ -37,12 +41,13 @@ export default function Home() {
       return () => {
         active = false;
       };
-    }, [refresh]),
+    }, [refresh, refreshPlan]),
   );
 
   const startScan = () => {
     scanDraft.reset({ saveImage: !!consent?.allow_image_storage });
-    router.push('/scan/instructions');
+    // Free plan with nothing unlocked: watch the ads first (the server checks this again)
+    router.push(plan && !plan.can_scan ? '/unlock' : '/scan/instructions');
   };
 
   const name = user?.email?.split('@')[0] ?? '';
@@ -61,6 +66,22 @@ export default function Home() {
 
       <Text style={[font.h1, { marginTop: space.xl, marginBottom: space.lg }]}>How is your{'\n'}skin today?</Text>
       <ModelBanner />
+
+      {plan ? (
+        <Pressable
+          testID="plan-chip"
+          onPress={() => router.push('/plans')}
+          accessibilityRole="button"
+          style={styles.planChip}
+        >
+          <Ionicons name={plan.plan === 'pro' ? 'star' : 'pricetag-outline'} size={18} color={colors.primary} />
+          <View style={{ flex: 1 }}>
+            <Text style={[font.body, { fontFamily: fonts.bodySemi }]}>{plan.plan_name} plan</Text>
+            <Text style={font.small}>{planSummary(plan)}</Text>
+          </View>
+          <Text style={styles.link}>{plan.plan === 'pro' ? 'Manage' : 'Upgrade'}</Text>
+        </Pressable>
+      ) : null}
 
       <Pressable
         testID="start-scan"
@@ -81,6 +102,8 @@ export default function Home() {
           </View>
         </Frame>
       </Pressable>
+
+      <AdBanner />
 
       <Text style={[font.h3, styles.sectionTitle]}>How it works</Text>
       <View style={styles.steps}>
@@ -110,6 +133,7 @@ export default function Home() {
         </View>
       ) : null}
       {recent?.map((s) => <ScanRow key={s.id} scan={s} />)}
+      <AdBanner style={{ marginTop: space.lg }} />
     </Screen>
   );
 }
@@ -147,6 +171,17 @@ const styles = StyleSheet.create({
   numText: { fontFamily: fonts.bodyBold, color: colors.primary, fontSize: 13 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: space.sm },
   link: { color: colors.primary, fontFamily: fonts.bodySemi, fontSize: 15 },
+  planChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    padding: space.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: space.md,
+  },
   empty: {
     flexDirection: 'row',
     alignItems: 'center',

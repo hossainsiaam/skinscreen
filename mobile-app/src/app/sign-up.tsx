@@ -7,7 +7,9 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Text } from 'react-native';
 
+import { PasswordHint } from '../components/PasswordHint';
 import { Banner, Button, Field, P, Screen, Spacer } from '../components/ui';
+import { passwordProblem } from '../lib/password';
 import { retryIn, useCountdown } from '../lib/useCountdown';
 import { useSession } from '../lib/session';
 import { fonts } from '../theme';
@@ -101,19 +103,20 @@ export default function SignUp() {
             />
             <Field
               testID="new-password"
-              label="Password (at least 8 characters)"
+              label="Password"
               value={password}
               onChangeText={setPassword}
               secureTextEntry
               autoComplete="new-password"
             />
+            <PasswordHint password={password} email={email} />
             <Field testID="confirm-password" label="Confirm password" value={confirm} onChangeText={setConfirm} secureTextEntry />
             <Button
               testID="create-account"
               title="Create account"
               onPress={create}
               loading={busy}
-              disabled={code.length !== 6 || !password}
+              disabled={code.length !== 6 || !!passwordProblem(password, email)}
             />
             <Spacer h={10} />
             <Button

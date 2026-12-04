@@ -20,7 +20,7 @@ export default function Welcome() {
   const { info } = useAppInfo();
   const points: [IconName, string][] = [
     ['camera-outline', 'Take one clear photo of the affected skin.'],
-    ['sparkles-outline', `The AI looks for signs of ${listClasses(info.classes)}.`],
+    ['sparkles-outline', `The app looks for signs of ${listClasses(info.classes)}.`],
     ['medkit-outline', 'You get simple advice on when to see a doctor.'],
     ['lock-closed-outline', 'Your photos are only saved if you allow it.'],
   ];

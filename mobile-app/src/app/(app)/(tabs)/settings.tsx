@@ -1,14 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ConfirmButton } from '../../../components/ConfirmButton';
+import { AdBanner } from '../../../components/AdBanner';
 import { Banner, Button, Card, P, Screen, ToggleRow } from '../../../components/ui';
 import { api } from '../../../lib/api';
 import { useAppInfo } from '../../../lib/appInfo';
 import { config } from '../../../lib/config';
+import { planSummary, shortDate, usePlan } from '../../../lib/plan';
 import { useSession } from '../../../lib/session';
 import { colors, font, space } from '../../../theme';
 
@@ -25,6 +27,12 @@ function LinkRow({ icon, label, onPress }: { icon: never | string; label: string
 export default function Settings() {
   const { user, consent, updateConsent, withdrawConsent, signOut } = useSession();
   const { online } = useAppInfo();
+  const { plan, refresh: refreshPlan } = usePlan();
+  useFocusEffect(
+    useCallback(() => {
+      void refreshPlan();
+    }, [refreshPlan]),
+  );
   const [message, setMessage] = useState<string | null>(null);
 
   return (
@@ -39,6 +47,24 @@ export default function Settings() {
         </Text>
       </Card>
 
+      {plan ? (
+        <Card>
+          <Text style={font.small}>Plan</Text>
+          <Text style={font.h3}>
+            {plan.plan_name}
+            {plan.plan === 'pro' && plan.expires_at ? ` until ${shortDate(plan.expires_at)}` : ''}
+          </Text>
+          <Text style={font.small}>{planSummary(plan)}</Text>
+          <LinkRow
+            icon="pricetags-outline"
+            label={plan.plan === 'pro' ? 'Manage your plan' : 'See plans and prices'}
+            onPress={() => router.push('/plans')}
+          />
+        </Card>
+      ) : null}
+
+      <AdBanner />
+
       <Card>
         <Text style={[font.h3, { marginBottom: space.xs }]}>Privacy</Text>
         <ToggleRow
@@ -50,7 +76,7 @@ export default function Settings() {
           }}
         />
         <ToggleRow
-          label="Allow saved photos to improve the AI model"
+          label="Allow saved photos to help improve the app"
           description="Photos are used without your name."
           value={!!consent?.allow_research_use}
           disabled={!consent?.allow_image_storage}
@@ -62,7 +88,7 @@ export default function Settings() {
       </Card>
 
       <Card>
-        <LinkRow icon="information-circle-outline" label="About the AI model" onPress={() => router.push('/about')} />
+        <LinkRow icon="information-circle-outline" label="How the app works" onPress={() => router.push('/about')} />
       </Card>
 
       <Card>

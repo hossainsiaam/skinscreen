@@ -38,7 +38,30 @@ export type Consent = {
   updated_at?: string;
 };
 
-export type Me = { uid: string; email: string | null; consent: Consent | null };
+/** The user's plan as the server sees it (backend plans.py). */
+export type PlanState = {
+  plan: 'free' | 'pro';
+  plan_name: string;
+  option: string | null;
+  expires_at: string | null;
+  tokens: { per_period: number; used: number; left: number; resets_at: string } | null;
+  ads: { per_scan: number; watched: number; credits: number; seconds: number };
+  features: { gradcam: boolean; banner_ads: boolean; report_download: boolean; history_days: number | null };
+  can_scan: boolean;
+  enforced: boolean;
+  payments_mode: string;
+};
+
+export type ProOption = { id: string; months: number; days: number; price_bdt: number; per_month_bdt: number; label: string };
+
+export type PlanCatalog = {
+  currency: string;
+  payments_mode: string;
+  free: { id: 'free'; name: string; price_bdt: number; features: string[]; limits?: string[] };
+  pro: { id: 'pro'; name: string; features: string[]; limits?: string[]; options: ProOption[] };
+};
+
+export type Me = { uid: string; email: string | null; consent: Consent | null; plan?: PlanState };
 
 export type QualityIssue = { code: string; severity: 'error' | 'warning'; message: string };
 
@@ -87,6 +110,9 @@ export type Scan = {
   timing: Record<string, number | null>;
   gradcam_base64?: string | null;
   image_base64?: string | null;
+  /** Only on a new scan: what unlocked it, and the plan afterwards */
+  paid_with?: 'token' | 'ad' | 'free';
+  plan?: PlanState;
 };
 
 export type ScanSummary = Pick<

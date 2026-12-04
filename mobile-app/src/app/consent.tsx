@@ -35,7 +35,7 @@ export default function ConsentScreen() {
           testID="consent-processing"
           checked={processing}
           onChange={setProcessing}
-          label="I agree that my skin photo is sent to the AI service for analysis. (required)"
+          label="I agree that my skin photo is sent to the SkinScreen server for analysis. (required)"
         />
         <Checkbox
           checked={saveImages}
@@ -52,7 +52,7 @@ export default function ConsentScreen() {
             setResearch(v);
             if (v) setSaveImages(true);
           }}
-          label="Allow my saved photos to be used, without my name, to improve the AI model (optional)"
+          label="Allow my saved photos to be used, without my name, to help improve the app (optional)"
         />
       </Card>
 
