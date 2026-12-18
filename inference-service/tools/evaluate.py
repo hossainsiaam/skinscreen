@@ -167,6 +167,8 @@ def main():
             **{k: round(v, 4) for k, v in (res.get("neutrosophic") or {}).items()},
             "maha": (res.get("gate") or {}).get("maha"),
             "skin_ratio": (res.get("gate") or {}).get("skin_ratio"),
+            "ood_score": (res.get("gate") or {}).get("ood_score"),
+            "clip_skin": (res.get("semantic") or {}).get("SKIN"),
             "server_ms": res.get("timing", {}).get("total_ms"),
             "wall_ms": round(wall[-1], 1),
         })

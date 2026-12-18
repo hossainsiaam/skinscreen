@@ -36,7 +36,16 @@ def main():
 
     pipe = SkinPipeline(args.models)
     pipe.load()
-    expected = json.load(open(exp_path))
+    with open(exp_path, encoding="utf-8") as fh:
+        expected = json.load(fh)
+    # v7: the bundle carries the notebook's own scoring code. The server has a copy of it.
+    for name in ("ood_runtime.py", "gate_runtime.py"):
+        theirs = os.path.join(args.models, name)
+        ours = os.path.join(os.path.dirname(__file__), "..", "app", name)
+        if os.path.exists(theirs) and open(theirs, encoding="utf-8").read() != open(ours, encoding="utf-8").read():
+            print(f"WARNING: {name} in the bundle differs from app/{name}. Copy the bundle's file to app/.")
+    if pipe.gate.get("use_semantic_gate"):
+        print("CLIP photo check:", "ON" if pipe.semantic is not None else "SKIPPED (SEMANTIC_GATE=off)")
 
     failures, worst = 0, 0.0
     for e in expected:
@@ -50,9 +59,17 @@ def main():
             same = e["predicted_class"] == got["predicted_class"] and diff <= args.tolerance
             detail = (f"notebook {e['predicted_class']} {e['confidence']:.3f} | "
                       f"server {got['predicted_class']} {got['confidence']:.3f} | max prob diff {diff:.4f}")
+            if "ood_score" in e and "ood_score" in got["gate"]:      # v7 unknown-condition score
+                ood_diff = abs(e["ood_score"] - got["gate"]["ood_score"])
+                same = same and ood_diff <= 0.05
+                detail += f" | unusual score {e['ood_score']:.3f} / {got['gate']['ood_score']:.3f}"
         elif same:
             same = e.get("issues") == got.get("issues")
             detail += f" | issues {e.get('issues')} / {got.get('issues')}"
+        if "semantic" in e and "semantic" in got:                    # v7 CLIP photo check
+            sem_diff = abs(e["semantic"]["SKIN"] - got["semantic"]["SKIN"])
+            same = same and sem_diff <= 0.10
+            detail += f" | CLIP skin {e['semantic']['SKIN']:.3f} / {got['semantic']['SKIN']:.3f}"
         failures += not same
         print(("PASS " if same else "FAIL ") + f"{e['file'][:40]:40s} {detail}")
 

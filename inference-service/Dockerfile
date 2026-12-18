@@ -16,7 +16,17 @@ RUN useradd -m -u 1000 appuser
 WORKDIR /home/appuser/app
 
 COPY --chown=appuser requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# CPU-only PyTorch first (the normal Linux build adds several GB of GPU files)
+RUN pip install --no-cache-dir "$(grep '^torch==' requirements.txt)" --index-url https://download.pytorch.org/whl/cpu \
+    && pip install --no-cache-dir -r requirements.txt
+
+# CLIP photo check (v7): download it once while building, so the server needs no internet for it
+ENV CLIP_MODEL_PATH=/opt/clip
+RUN python -c "from transformers import CLIPModel, CLIPProcessor; n = 'openai/clip-vit-base-patch32'; \
+CLIPModel.from_pretrained(n).save_pretrained('/opt/clip'); CLIPProcessor.from_pretrained(n).save_pretrained('/opt/clip')"
+
+# Stop the build here if the libraries cannot run together (the old container then keeps running)
+RUN python -c "from transformers import CLIPModel; import tensorflow, torch; print(tensorflow.__version__, torch.__version__)"
 
 COPY --chown=appuser app ./app
 COPY --chown=appuser models ./models

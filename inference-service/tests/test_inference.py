@@ -184,3 +184,73 @@ def test_dict_saved_transformer_gives_same_result(tmp_path, standin):
     a = pipeline.analyze(data, include_gradcam=False)["probabilities"]
     b = p.analyze(data, include_gradcam=False)["probabilities"]
     assert all(abs(a[c] - b[c]) < 1e-9 for c in a)
+
+
+# ---------------------------------------------------------------- v7 checks
+
+@pytest.fixture(scope="module")
+def v7(standin, tmp_path_factory):
+    """The stand-in model plus the two v7 unknown-condition files."""
+    import json
+    import shutil
+
+    from app.ood_runtime import DETECTORS
+    from app.pipeline import SkinPipeline
+
+    d = tmp_path_factory.mktemp("v7")
+    for f in os.listdir(pipeline.model_dir):
+        if os.path.isfile(pipeline.model_dir / f):
+            shutil.copy(pipeline.model_dir / f, d / f)
+    rng = np.random.default_rng(0)
+    w, b = pipeline.cnn_model.get_layer("prediction").get_weights()
+    bank = {"maha_means": pipeline.ood.means_, "maha_precision": pipeline.ood.precision_,
+            "bank_ft": rng.normal(size=(20, 1280)), "bank_generic": rng.normal(size=(20, 112)),
+            "pred_W": w, "pred_b": b, **{f"ref_{k}": np.array([-1e12, 1e12]) for k in DETECTORS}}
+    np.savez(d / "ood_bank.npz", **bank)
+    (d / "ood_config.json").write_text(json.dumps({
+        "detectors": list(DETECTORS), "fusion": "mean", "threshold": 0.9, "knn_k": 5,
+        "generic_layer": "block5c_add"}))
+    p = SkinPipeline(d)
+    p.load()
+    return p
+
+
+def test_v7_unknown_score_decides_other_disease(v7, monkeypatch):
+    res = v7.analyze(skin_like(4), include_gradcam=False)
+    assert res["gate"]["ood_score"] == 0.5 and res["predicted_class"] in v7.classes
+    monkeypatch.setitem(v7.gate, "other_maha_threshold", -1.0)  # the old v4 rule must not be used
+    assert v7.analyze(skin_like(4), include_gradcam=False)["predicted_class"] in v7.classes
+    monkeypatch.setitem(v7.ood_scorer.cfg, "threshold", 0.4)
+    assert v7.analyze(skin_like(4), include_gradcam=False)["predicted_class"] == "Other Disease"
+
+
+def test_v7_blur_score_rejects(v7, monkeypatch):
+    monkeypatch.setitem(v7.gate, "blur_crete_max", 0.0)
+    res = v7.analyze(skin_like(4))
+    assert res["status"] == "REJECTED_QUALITY" and res["issues"] == ["BLURRY"]
+
+
+@pytest.mark.parametrize("category,status", [("COLLAGE", "REJECTED_NOT_SKIN"), ("BLURRY", "REJECTED_QUALITY"),
+                                             ("SKIN", "OK")])
+def test_v7_photo_check(v7, monkeypatch, category, status):
+    from app.gate_runtime import SEMANTIC_PROMPTS, SemanticGate
+
+    class FakeClip:
+        decide = staticmethod(SemanticGate.decide)
+
+        def probs(self, rgbs):
+            return {c: np.array([1.0 if c == category else 0.0]) for c in SEMANTIC_PROMPTS}
+
+    monkeypatch.setattr(v7, "semantic", FakeClip())
+    monkeypatch.setitem(v7.gate, "sem_threshold", 0.11)
+    res = v7.analyze(skin_like(4), include_gradcam=False)
+    assert res["status"] == status
+    if status != "OK":
+        assert res["issues"] == [category] and "predicted_class" not in res
+
+
+def test_v7_bundle_with_missing_files_is_refused(v7):
+    from app.pipeline import SkinPipeline
+
+    with pytest.raises(FileNotFoundError, match="ood_bank.npz"):
+        SkinPipeline._load_ood_scorer(v7.model_dir / "nowhere", {"blur_crete_max": 0.5})

@@ -12,6 +12,10 @@ scikit-learn==1.6.1
 numpy==2.1.3
 joblib==1.6.0
 
+# v7 photo check (CLIP). The Dockerfile installs the small CPU-only build of torch first.
+torch==2.13.0
+transformers==5.14.1
+
 # Server and image libraries (versions here are not critical)
 fastapi==0.142.2
 uvicorn[standard]==0.54.0

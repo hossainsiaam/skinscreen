@@ -1,7 +1,7 @@
 """
 Image loading, the upload gate's measurements, and model preprocessing.
 
-Every function here is copied from the Kaggle notebook (v4). The server must
+Every function here is copied from the Kaggle notebook (v7). The server must
 treat a photo EXACTLY like the notebook did, otherwise the CNN features shift
 and the SVM / skin gate see values they were never trained or calibrated on.
 
@@ -21,6 +21,8 @@ import io
 import cv2
 import numpy as np
 from PIL import Image, ImageOps
+
+from .gate_runtime import blur_crete
 
 Image.MAX_IMAGE_PIXELS = 60_000_000  # refuse decompression bombs
 
@@ -115,6 +117,7 @@ def quality_metrics(rgb: np.ndarray) -> dict:
     return {
         "min_side": int(min(h, w)),
         "blur": float(cv2.Laplacian(gray, cv2.CV_64F).var()),  # low = blurry
+        "blur_crete": blur_crete(rgb),                         # v7: high = blurry
         "brightness": float(gray.mean()),
         "contrast": float(gray.std()),
     }
@@ -150,6 +153,6 @@ def quality_issues(q: dict, gate: dict) -> list[tuple[str, str]]:
         issues.append(("TOO_BRIGHT", QUALITY_MESSAGES["TOO_BRIGHT"]))
     if q["contrast"] < gate["min_contrast"]:
         issues.append(("FLAT_IMAGE", QUALITY_MESSAGES["FLAT_IMAGE"]))
-    if q["blur"] < gate["blur_threshold"]:
+    if q["blur"] < gate["blur_threshold"] or q["blur_crete"] > gate.get("blur_crete_max", 1.0):
         issues.append(("BLURRY", QUALITY_MESSAGES["BLURRY"]))
     return issues

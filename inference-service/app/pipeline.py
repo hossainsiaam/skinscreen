@@ -1,14 +1,17 @@
 """
 The deployed analysis pipeline. It does exactly what analyze_image() does in
-BLOCK 12 of the Kaggle notebook (v4):
+BLOCK 12 of the Kaggle notebook (v7). Older v4 bundles still work too:
+the v7 steps marked (v7) switch on only when the bundle has their files.
 
-    photo -> quality gate (size, exposure, flat image, blur)
+    photo -> quality gate (size, exposure, flat image, blur; v7: Crete blur score)
+          -> (v7) CLIP photo check: is this ONE photo of human skin?
           -> resize 224 (PIL bilinear) -> JPEG q90 -> CLAHE -> EfficientNetB0
              (+ horizontal flip, averaged = test-time augmentation)
           -> skin gate (Mahalanobis distance of gap features + skin-colour ratio)
           -> Neutrosophic T, I, F -> StandardScaler + RBF-SVM
           -> final probabilities = w * SVM + (1 - w) * CNN softmax   (w = fusion_w)
-          -> "Other Disease" if the photo is skin but far from every known class
+          -> "Other Disease" if the photo is skin but unlike every known class
+             (v7: score from 5 measures, ood_runtime.py; v4: Mahalanobis distance only)
     plus a Grad-CAM heat map (logit based, flip averaged) for the class shown.
 
 Files saved by BLOCK 14 of the notebook (put them in models/):
@@ -18,6 +21,8 @@ Files saved by BLOCK 14 of the notebook (put them in models/):
     classes.pkl                      classes, fusion_w, final_model, use_tta, has_other_class
     gate.pkl                         MahalanobisOOD + all calibrated gate thresholds
     class_indices.pkl                Keras class order (used as a cross-check)
+v7 bundles also have (both are needed together):
+    ood_bank.npz, ood_config.json    unknown-condition score (BLOCK 11b)
 Optional, written by the export cell (BLOCK 20, colab/export_for_app.py):
     versions.json                    library versions used on Kaggle
     model_meta.json                  version name, test metrics
@@ -36,7 +41,9 @@ import cv2
 import joblib
 import numpy as np
 
+from .gate_runtime import SemanticGate
 from .neutrosophic import NeutrosophicTransformer, register_for_unpickling
+from .ood_runtime import OODScorer
 from .preprocessing import (
     IMG_SIZE,
     custom_preprocess,
@@ -56,6 +63,11 @@ GATE_KEYS = ("ood", "blur_threshold", "skin_threshold", "maha_threshold", "other
              "min_side", "bright_min", "bright_max", "min_contrast")
 
 
+# v7 bundle files. The CLIP model itself is not in the bundle: it is downloaded when
+# the Docker image is built and saved in CLIP_MODEL_PATH (see Dockerfile).
+OOD_FILES = ("ood_bank.npz", "ood_config.json")
+
+
 class ModelNotLoadedError(RuntimeError):
     pass
 
@@ -71,6 +83,9 @@ class SkinPipeline:
 
     # ------------------------------------------------------------------ load
     def load(self) -> None:
+        # PyTorch (CLIP) must load BEFORE TensorFlow: the other way round can crash Python
+        # when the GPU build of PyTorch is installed.
+        _import_clip_libraries()
         import tensorflow as tf  # imported here so the module imports fast
         from tensorflow import keras
         from tensorflow.keras.applications.efficientnet import preprocess_input
@@ -111,7 +126,9 @@ class SkinPipeline:
         self.use_tta = bool(cinfo.get("use_tta", False))
         self.final_model = str(cinfo.get("final_model") or _final_name(self.fusion_w))
         self.ood = gate["ood"]
-        self.gate = {k: (float(v) if isinstance(v, (int, float, np.floating, np.integer)) else v)
+        self.ood_scorer = self._load_ood_scorer(d, gate)
+        self.gate = {k: (float(v) if isinstance(v, (int, float, np.floating, np.integer))
+                         and not isinstance(v, bool) else v)
                      for k, v in gate.items() if k not in ("ood", "valid_maha")}
         self.gate.setdefault("skin_strong_threshold", 0.0)
         self.gate.setdefault("min_confidence", 0.5)
@@ -133,13 +150,16 @@ class SkinPipeline:
             raise ValueError(f"SVM knows {n_svm} classes but classes.pkl lists {len(self.classes)}")
 
         self.backbone_preprocess = preprocess_input
-        # BLOCK 7: one pass gives gap features (skin gate), cnn_features (SVM) and softmax (fusion)
-        multi = keras.Model(
-            inputs=self.cnn_model.input,
-            outputs=[self.cnn_model.get_layer("gap_layer").output,
-                     self.cnn_model.get_layer("cnn_features").output,
-                     self.cnn_model.output],
-        )
+        # BLOCK 7: one pass gives gap features (skin gate), cnn_features (SVM), softmax (fusion)
+        # and, for v7, the frozen "generic" layer used by the unknown-condition score
+        outputs = [self.cnn_model.get_layer("gap_layer").output,
+                   self.cnn_model.get_layer("cnn_features").output,
+                   self.cnn_model.output]
+        if self.ood_scorer is not None:
+            generic_layer = self.ood_scorer.cfg["generic_layer"]
+            outputs.append(keras.layers.GlobalAveragePooling2D(name="generic_gap")(
+                self.cnn_model.get_layer(generic_layer).output))
+        multi = keras.Model(inputs=self.cnn_model.input, outputs=outputs)
         # BLOCK 15: Grad-CAM on the pre-softmax logit
         grad_model = keras.Model(
             inputs=self.cnn_model.inputs,
@@ -172,27 +192,59 @@ class SkinPipeline:
         dummy = tf.zeros([2 if self.use_tta else 1, IMG_SIZE[0], IMG_SIZE[1], 3], tf.float32)
         self._forward(dummy)
         self._gradcam(dummy[:1], tf.constant(0, tf.int32))
+        self.semantic = self._load_semantic_gate()
         self.loaded = True
         log.info("Model loaded in %.1fs | classes=%s | final=%s | TTA=%s | other=%s",
                  time.perf_counter() - t0, self.classes, self.final_model, self.use_tta,
-                 "trained class" if self.has_other_class else "open-set rule")
+                 self._other_rule())
+
+    @staticmethod
+    def _load_ood_scorer(d: Path, gate: dict) -> OODScorer | None:
+        """v7 unknown-condition detector. A v7 bundle without its files is refused: the old
+        distance rule would give different answers without any warning."""
+        have = [n for n in OOD_FILES if (d / n).exists()]
+        if len(have) == len(OOD_FILES):
+            return OODScorer.load(d)
+        if have or "blur_crete_max" in gate:
+            missing = [n for n in OOD_FILES if n not in have]
+            raise FileNotFoundError(f"This is a v7 model but {', '.join(missing)} is missing in {d}. "
+                                    "Copy ALL files of skin_disease_model_bundle.zip.")
+        return None
+
+    def _load_semantic_gate(self) -> SemanticGate | None:
+        """v7 CLIP photo check. If the model asks for it but it cannot start, loading fails on
+        purpose. SEMANTIC_GATE=off skips it (the app then accepts more non-skin photos)."""
+        if not self.gate.get("use_semantic_gate"):
+            return None
+        if os.getenv("SEMANTIC_GATE", "on").strip().lower() in ("off", "false", "0"):
+            log.warning("SEMANTIC_GATE=off: the CLIP photo check is skipped")
+            return None
+        source = os.getenv("CLIP_MODEL_PATH") or self.gate["sem_model"]
+        sem = SemanticGate(source, device="cpu")
+        sem.probs([np.full((224, 224, 3), 128, np.uint8)])  # warm up
+        return sem
+
+    def _other_rule(self) -> str:
+        if self.has_other_class:
+            return "trained class"
+        return "open-set rule" if self.ood_scorer is None else "unknown-condition score"
 
     # ------------------------------------------------------------- helpers
     def output_classes(self) -> list[str]:
         return self.classes if self.has_other_class else [*self.classes, OTHER]
 
-    def extract(self, x: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """BLOCK 7 extract_batch(): x is one preprocessed image batch (1, 224, 224, 3)."""
+    def extract(self, x: np.ndarray) -> tuple[np.ndarray, ...]:
+        """BLOCK 7 extract_all(): x is one preprocessed image batch (1, 224, 224, 3).
+        Returns gap, feat, cnn_prob and, with a v7 bundle, generic."""
         import tensorflow as tf
 
         x = np.asarray(x, dtype=np.float32)
         if not self.use_tta:
-            gap, feat, prob = [t.numpy() for t in self._forward(tf.constant(x))]
-            return gap, feat, prob
+            return tuple(t.numpy() for t in self._forward(tf.constant(x)))
         both = np.concatenate([x, np.ascontiguousarray(x[:, :, ::-1, :])], axis=0)
-        gap, feat, prob = [t.numpy() for t in self._forward(tf.constant(both))]
         n = x.shape[0]
-        return (gap[:n] + gap[n:]) / 2, (feat[:n] + feat[n:]) / 2, (prob[:n] + prob[n:]) / 2
+        outs = [t.numpy() for t in self._forward(tf.constant(both))]
+        return tuple((t[:n] + t[n:]) / 2 for t in outs)
 
     def quality_check(self, image_bytes: bytes) -> dict:
         """Quality gate only (no CNN). Same thresholds as the full analysis."""
@@ -205,8 +257,8 @@ class SkinPipeline:
             "ok": not issues,
             "issues": [{"code": c, "message": m} for c, m in issues],
             "quality": _round(q),
-            "thresholds": {k: self.gate[k] for k in ("min_side", "bright_min", "bright_max",
-                                                     "min_contrast", "blur_threshold")},
+            "thresholds": {k: self.gate[k] for k in ("min_side", "bright_min", "bright_max", "min_contrast",
+                                                     "blur_threshold", "blur_crete_max") if k in self.gate},
         }
 
     # ------------------------------------------------------------- analyse
@@ -237,12 +289,29 @@ class SkinPipeline:
                 res["timing"] = timings
                 return res
 
+        # 1b. (v7) CLIP photo check: one photo of human skin, or a collage / text / object ...?
+        if self.semantic is not None:
+            t = time.perf_counter()
+            sp = self.semantic.probs([rgb])
+            ok, cat, why = self.semantic.decide(sp, g["sem_threshold"])
+            res["semantic"] = {c: round(float(v[0]), 4) for c, v in sp.items()}
+            timings["photo_check_ms"] = _ms(t)
+            if not ok and gate_says is None:
+                gate_says = {"status": "REJECTED_QUALITY" if cat == "BLURRY" else "REJECTED_NOT_SKIN",
+                             "issues": [cat], "message": f"This photo cannot be analysed: {why}."}
+                if not bypass_gate:
+                    res.update(gate_says)
+                    timings["total_ms"] = _ms(t_start)
+                    res["timing"] = timings
+                    return res
+            t = time.perf_counter()
+
         # 2. CNN features (same TTA as evaluation)
         img224 = resize_model_input(rgb)
         x = custom_preprocess(img224.astype(np.float32), self.backbone_preprocess)[None].astype(np.float32)
         timings["preprocess_ms"] = _ms(t)
         t = time.perf_counter()
-        gap, feat, cnn_prob = self.extract(x)
+        gap, feat, cnn_prob, *generic = self.extract(x)
         timings["cnn_ms"] = _ms(t)
 
         # 3. skin gate
@@ -277,10 +346,18 @@ class SkinPipeline:
         idx = int(np.argmax(proba))
         final_class, other_reason = self.classes[idx], ""
 
-        # 5. Other Disease: trained class, or the open-set rule
+        # 5. Other Disease: trained class, the v7 unknown-condition score, or the v4 distance rule
+        if self.ood_scorer is not None:
+            is_unknown, score = self.ood_scorer.is_unknown(
+                self.ood_scorer.raw_scores(gap, feat, generic[0], proba[None]))
+            unknown = bool(is_unknown[0])
+            res["gate"].update(ood_score=round(float(score[0]), 4),
+                               ood_threshold=round(float(self.ood_scorer.cfg["threshold"]), 4))
+        else:
+            unknown = maha > g["other_maha_threshold"]
         if self.has_other_class and self.classes[idx] == OTHER:
             other_reason = "the model recognised it as a different skin disease"
-        elif maha > g["other_maha_threshold"]:
+        elif unknown:
             final_class = OTHER
             other_reason = ("it is skin, but unlike the " + ", ".join(c.lower() for c in self.classes) +
                             " images the model was trained on")
@@ -351,7 +428,8 @@ class SkinPipeline:
             "use_tta": self.use_tta,
             "classes": self.classes,
             "output_classes": self.output_classes(),
-            "other_disease": "trained class" if self.has_other_class else "open-set rule",
+            "other_disease": self._other_rule(),
+            "photo_check": "CLIP" if self.semantic is not None else None,
             "img_size": list(IMG_SIZE),
             "preprocessing": {"resize": "PIL bilinear", "jpeg_quality": 90, "USE_CLAHE": True},
             "gate": {k: v for k, v in self.gate.items() if isinstance(v, (int, float, str, bool))},
@@ -363,6 +441,13 @@ class SkinPipeline:
 # ---------------------------------------------------------------------------
 # helpers
 # ---------------------------------------------------------------------------
+
+def _import_clip_libraries() -> None:
+    try:
+        from transformers import CLIPModel, CLIPProcessor  # noqa: F401
+    except ImportError:
+        pass  # only v7 models need them; _load_semantic_gate() then reports the problem
+
 
 def _load_neutrosophic(path: Path):
     """The fitted transformer object, or (older saves) a dict of its fitted values."""

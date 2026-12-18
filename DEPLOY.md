@@ -148,6 +148,8 @@ neutrosophic_transformer.pkl
 class_indices.pkl
 classes.pkl
 gate.pkl
+ood_bank.npz        (v7 models)
+ood_config.json     (v7 models)
 versions.json
 model_meta.json
 ```
@@ -355,17 +357,17 @@ ls -l backend-api/serviceAccountKey.json
 scp ~/Downloads/skin_disease_model_bundle.zip YOUR_USER@YOUR_SERVER_IP:/tmp/
 ```
 
-**On the server**, unzip it straight into the models folder. `-j` flattens any folders inside the zip:
+**On the server**, unzip it straight into the models folder:
 
 ```bash
-unzip -o -j /tmp/skin_disease_model_bundle.zip -d inference-service/models/ && rm /tmp/skin_disease_model_bundle.zip
+unzip -o /tmp/skin_disease_model_bundle.zip -d inference-service/models/ && rm /tmp/skin_disease_model_bundle.zip
 ```
 
 ```bash
 ls inference-service/models
 ```
 
-You should see the eight files from [step 4](#4-get-the-model-files) next to `README.md`.
+You should see the files from [step 4](#4-get-the-model-files) next to `README.md`.
 
 No real model yet? This makes an untrained stand-in (testing only, results are random):
 
