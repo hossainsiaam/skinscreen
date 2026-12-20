@@ -23,14 +23,20 @@ RUN pip install --no-cache-dir "$(grep '^torch==' requirements.txt)" --index-url
 # CLIP photo check (v7): download it once while building, so the server needs no internet for it
 ENV CLIP_MODEL_PATH=/opt/clip
 RUN python -c "from transformers import CLIPModel, CLIPProcessor; n = 'openai/clip-vit-base-patch32'; \
-CLIPModel.from_pretrained(n).save_pretrained('/opt/clip'); CLIPProcessor.from_pretrained(n).save_pretrained('/opt/clip')"
-
-# Stop the build here if the libraries cannot run together (the old container then keeps running)
-RUN python -c "from transformers import CLIPModel; import tensorflow, torch; print(tensorflow.__version__, torch.__version__)"
+CLIPModel.from_pretrained(n).save_pretrained('/opt/clip'); CLIPProcessor.from_pretrained(n).save_pretrained('/opt/clip')" \
+    && chmod -R a+rX /opt/clip
+# (chmod: the weights are saved readable by root only, but the service runs as appuser)
 
 COPY --chown=appuser app ./app
 COPY --chown=appuser models ./models
 
 USER appuser
+
+# Load the real CLIP next to TensorFlow, as the same user as the live service. If this fails,
+# the build stops and the old container keeps running.
+RUN python -c "from transformers import CLIPModel; import tensorflow, numpy as np; from app.gate_runtime import SemanticGate; \
+p = SemanticGate('/opt/clip', device='cpu').probs([np.zeros((224, 224, 3), np.uint8)]); \
+print('CLIP OK', round(float(sum(v[0] for v in p.values())), 3))"
+
 EXPOSE 7860
 CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT} --workers 1"]
